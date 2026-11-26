@@ -1,4 +1,4 @@
-!Matinee - a Plex, Jellyfin and DLNA client for RISC OS     0.1.2-test4
+!Matinee - a Plex, Jellyfin and DLNA client for RISC OS     0.1.2-test5
 =========================================================================
 
 Matinee browses the films and TV programmes on a Plex Media Server (or
@@ -456,10 +456,10 @@ Needs
   on the VideoCore; on a Pi 4, nothing more for its HEVC block.
 - ReelEGL or Reel 0.1.17 or later (riscos-ffmpeg), only to play in them.
 
-!Run loads the modules it needs. PThreadTicker 0.03 (UnixLib's thread
+!Run loads the modules it needs. PThreadTicker 0.04 (UnixLib's thread
 timer) is in the application directory. Matinee is built with UnixLib
-5.0.3.3 (riscos-unixlib) and FFmpeg 5.1.10-riscos23 with Reel 0.1.29's
-player core (riscos-ffmpeg).
+5.0.3.12 (riscos-unixlib, through riscos-crossdev 1.14) and FFmpeg
+5.1.10-riscos24 with Reel 0.1.31's player core (riscos-ffmpeg).
 
 If you used an earlier test build, Matinee starts with the built-in
 player once; choose ReelEGL on the Player menu to go back to it.
