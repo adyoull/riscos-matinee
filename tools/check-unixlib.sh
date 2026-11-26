@@ -16,11 +16,17 @@
 # 5.0.3.1-rc7 (_exit(n) exits with n); __pthread_held_wait with 5.0.3.3
 # (waiting for another thread inside write(), read() and stdio: Matinee's
 # stdio pulls it in), which also tells 5.0.3.3 from 5.0.3.2 (the same
-# pthread block). Run by build/build.sh.
+# pthread block). __pthread_emutls_needs and __pthread_vfp_main_context
+# came with 5.0.3.11 (a thread_local one per thread; the main thread's VFP
+# context): the UnixLib of riscos-crossdev 1.14 (5.0.3.12) has them, and
+# 5.0.3.10 (1.13) hasn't. 5.0.3.11 and 5.0.3.12 have the same symbols:
+# riscos-crossdev's check-data-align.py (check-all.sh, below in build.sh)
+# is what tells 5.0.3.12's aligned data from 5.0.3.11's. Run by
+# build/build.sh.
 CROSS=${CROSS:-/root/gccsdk/env/bin/arm-riscos-gnueabihf-}
 EXPECTED=${EXPECTED:-640}
-REQUIRE=${REQUIRE:-__exit_status __pthread_held_wait}
-WANT=${WANT:-UnixLib 5.0.3.3}
+REQUIRE=${REQUIRE:-__exit_status __pthread_held_wait __pthread_emutls_needs __pthread_vfp_main_context}
+WANT=${WANT:-UnixLib 5.0.3.12}
 bad=0
 for f in "$@"; do
   if ! ${CROSS}nm "$f" 2>/dev/null | grep -q ' __pthread_call_every_code$'; then

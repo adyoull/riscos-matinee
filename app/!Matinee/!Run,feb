@@ -9,7 +9,7 @@ RMEnsure SharedUnixLibrary 1.16 IfThere System:Modules.SharedULib Then RMLoad Sy
 RMEnsure SharedUnixLibrary 1.16 Error Matinee needs SharedUnixLibrary 1.16 or later. Install it with PackMan.
 RMEnsure ARMEABISupport 0 IfThere System:Modules.ARMEABISupport Then RMLoad System:Modules.ARMEABISupport
 RMEnsure ARMEABISupport 0 Error Matinee needs the ARMEABISupport module. Install it with PackMan.
-| Threads: the thread timer of UnixLib 5.0.1 and later (Matinee is built with 5.0.3.3)
+| Threads: the thread timer of UnixLib 5.0.1 and later (Matinee is built with 5.0.3.12)
 | runs from the PThreadTicker module when it's loaded: a copy merged into
 | !System first, else the one in here. Without it UnixLib uses a copy in
 | the RMA, which also works.

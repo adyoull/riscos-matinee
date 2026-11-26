@@ -1,85 +1,63 @@
 # Toolchain, dependencies and building
 
-## The toolchain: GCCSDK GCC 10.2 with UnixLib 5.0.3.3
+## The toolchain: riscos-crossdev 1.14 (GCCSDK GCC 10.2, UnixLib 5.0.3.12)
 
-Matinee is built with the GCCSDK GCC 10.2 cross-compiler (`arm-riscos-gnueabihf-`):
-riscos-crossdev's, in its container image `ghcr.io/adyoull/riscos-crossdev` (the version
-`.riscos-deps` names; `RISCOS_TOOLCHAIN`), as GitHub builds it, or one in
-`~/gccsdk/env`. Either has **UnixLib 5.0.3.3** (riscos-unixlib
-release v5.0.3.3 from test34; 5.0.3.2 for test28 to test33, 5.0.3.1 for test18 to test27, pre-release rc8 for test17, 5.0.2 before), so programs built with
-`-D_FILE_OFFSET_BITS=64` handle files over 2GB (up to 4GB−1), and fork, `_exit`, heaps past 128 MB and
-threads in programs that poll often are in. riscos-ffmpeg's devkit (5.1.10-riscos14) was built against 5.0.2:
-its libraries link with 5.0.3.1 unchanged (no interface changes; 5.0.3.1's headers differ
-from 5.0.2's only in a comment in `sched.h`). 5.0.3.2 changes `LLONG_MIN` (`limits.h`),
-adds `getservbyname_r` and friends and fixes eventfd between threads: no struct or
-argument changes, and nothing Matinee links is different but `limits.h`'s constant.
-5.0.3.3 is a code audit's fixes (waiting for another thread inside `write()`, `read()` and
-stdio; fork in a threaded program; the services database; the heap's gaps; `/dev/dsp` on
-DigitalRenderer; `%ls` in `swprintf`; exit codes 128-255): no header changes since 5.0.3.2
-and no struct or argument changes, so Matinee and its devkits only needed relinking.
+Matinee is built with riscos-crossdev's GCCSDK GCC 10.2 cross-compiler
+(`arm-riscos-gnueabihf-`), the version `.riscos-deps` names: on GitHub in its container
+image `ghcr.io/adyoull/riscos-crossdev:<version>`, which sets `RISCOS_TOOLCHAIN` and
+`RCD_DIR`; on your own machine, a checkout of riscos-crossdev at that tag with `make
+prebuilt` (or `toolchain/install-prebuilt.sh` with the release's tarball), then
+`RISCOS_TOOLCHAIN=<checkout>/toolchain/env RCD_DIR=<checkout>`. Without
+`RISCOS_TOOLCHAIN`, `build/env.sh` falls back to `~/gccsdk/env`.
 
-### Quickest: the prebuilt toolchain
+- **From 0.1.2-test5: riscos-crossdev 1.14**, whose toolchain has **UnixLib 5.0.3.12**
+  (`riscos-crossdev-toolchain-1.14-x86_64-linux.tar.xz`, sha256
+  `4ab92cf36c28c86922dcee718bf0ec1df469a88e7c8c85337d7ac633188260ff`; its
+  `libunixlib.a` has the same code as riscos-unixlib's own v5.0.3.12 library). 5.0.3.12's
+  data is word-aligned: a program linked with 5.0.3.11 or earlier UnixLib could abort with
+  "abort on data transfer" before `main` on a Pi, depending only on the link. It also
+  brings 5.0.3.4 to 5.0.3.11's fixes: `thread_local` one per thread, semaphores, POSIX
+  group and password lookups, first-touch stack faults in `memcpy`/`setjmp`, faster
+  strings. `sysconf(_SC_NPROCESSORS_ONLN)` is now 1 (it was 2048). No header, struct or
+  argument changes for Matinee or its devkits: they only needed relinking.
+- 0.1.2-test1 to test4: riscos-crossdev 1.8.1/1.8.2's toolchain (1.4's tarball, UnixLib
+  5.0.3.3). 0.1.0-test34 to 0.1.1: UnixLib 5.0.3.3 in riscos-warzone2100's GCCSDK
+  toolchain (`~/gccsdk/env`); 5.0.3.2 for test28 to test33, 5.0.3.1 for test18 to test27,
+  pre-release rc8 for test17, 5.0.2 before.
 
-1. Unpack riscos-warzone2100's `gccsdk-gcc10.2-x86_64-linux-env.tgz` into your home
-   directory. It gives `~/gccsdk/env`.
-2. Put UnixLib 5.0.3.3 into it:
-   - `libunixlib.a` from the v5.0.3.3 release goes to
-     `~/gccsdk/env/arm-riscos-gnueabihf/lib/`. Its sha256 is
-     `e24f16c3f4612aae3871ceff521ab86b0d3ac4cc689d734e0e4085d02c774adf`.
-   - The headers that changed since GCCSDK come from the v5.0.3.3 tag (the same as 5.0.3.2's)
-     (`libunixlib/include/`): `sys/stat.h`, `sys/mman.h`, `unistd.h`, `sched.h` and
-     `limits.h`.
-     They go to `~/gccsdk/env/arm-riscos-gnueabihf/include/`.
-3. elf2aif (with the large-image fix): riscos-crossdev's toolchain has a Linux build in
-   `bin/elf2aif`. riscos-ffmpeg's `tools/elf2aif` also builds one from source.
+`build/build.sh` checks the result:
 
-`build/build.sh` checks the result: `tools/check-unixlib.sh` fails if the program
-wasn't linked with UnixLib 5.0.3.3 (`__exit_status` from 5.0.3.1, the 640-byte pthread
-block, and `__pthread_held_wait`, new in 5.0.3.3 and pulled in by stdio: a 5.0.3.2 link
-fails the check).
+- `tools/check-unixlib.sh` fails if the program wasn't linked with UnixLib 5.0.3.11 or
+  later: the 640-byte pthread block, `__exit_status` (5.0.3.1), `__pthread_held_wait`
+  (5.0.3.3), `__pthread_emutls_needs` and `__pthread_vfp_main_context` (5.0.3.11).
+- With `RCD_DIR` set, riscos-crossdev's `checks/check-all.sh` on the unstripped ELF:
+  among others `check-data-align.py`, which is what tells 5.0.3.12's aligned data from
+  5.0.3.11's (their symbols are the same), and the stack probes, FPU and UnixLib checks.
 
-### From source
+PThreadTicker (UnixLib's thread timer module, in `!Matinee`) is 0.04, as the 1.14
+toolchain carries it (`third_party/pthreadticker/SOURCE.md`).
 
-No prebuilt GCCSDK toolchain is published as a GitHub release asset, so it can also be
-built from source. Use riscos-warzone2100's `build/build-toolchain.sh`, with one change:
-the UnixLib patch is riscos-unixlib **v5.0.3.3**'s `unixlib-riscos.diff`.
+### Mixed linking (shared libraries): not used
 
-```
-git clone --depth 1 https://github.com/adyoull/riscos-warzone2100.git wz
-mkdir dl && cd dl
-curl -LO https://github.com/adyoull/riscos-unixlib/releases/download/v5.0.3.3/unixlib-riscos.diff
-curl -L -o gccsdk-64c6f81.tar.gz https://codeload.github.com/jhamby/riscos-gccsdk/tar.gz/64c6f81
-curl -L -o gcc-10.2.0.tar.gz https://codeload.github.com/gcc-mirror/gcc/tar.gz/refs/tags/releases/gcc-10.2.0
-U=http://archive.ubuntu.com/ubuntu/pool
-curl -LO $U/main/b/binutils/binutils_2.30.orig.tar.xz
-curl -LO $U/main/g/gmp/gmp_6.2.1+dfsg.orig.tar.xz
-curl -LO $U/main/m/mpfr4/mpfr4_4.1.0.orig.tar.xz
-curl -LO $U/main/m/mpclib3/mpclib3_1.2.1.orig.tar.gz
-cd ../wz
-rm patches/unixlib/*.diff
-cp ../dl/unixlib-riscos.diff patches/unixlib/
-mkdir -p dl
-ln -s ../../dl/* dl/
-sudo apt install autogen autoconf2.69 autoconf2.64 automake1.11 libtool flex bison m4 texinfo
-build/build-toolchain.sh all
-```
+riscos-crossdev 1.11 and later can link a "mixed" program: an ELF that loads shared
+libraries through `!SharedLibs`' ld-riscos, such as riscos-mesa's `!MesaLibs` (OSMesa,
+EGL, GLU, freeglut, SDL2, OpenAL, MesaGPU). Matinee doesn't use any of those: it draws
+with the Wimp, plays through reelcore, sends sound to SharedSoundBuffer (SDL's audio
+calls are answered by `src/sdlstub.c`) and takes only zlib from riscos-mesa's devkit,
+which `!MesaLibs` doesn't export (it's hidden inside `libOSMesa.so`). Its bulk is
+FFmpeg, reelcore and the codecs (26 MB), and riscos-ffmpeg publishes those only as
+static libraries. A mixed Matinee would need `!SharedLibs` and `!MesaLibs` installed
+and load nothing from them, so it stays a static AIF. It becomes worth it if
+riscos-ffmpeg ships its libraries as `.so` files (Reel, ReelEGL and Matinee would share
+them), or if Matinee comes to draw through EGL.
 
-It takes well over an hour on one core.
-
-### Checksums (sha256; they match riscos-warzone2100's SHA256SUMS.txt and UnixLib's)
+### Checksums (sha256)
 
 | File | sha256 |
 |---|---|
-| gccsdk-64c6f81.tar.gz | d4a2e97e180ebc7b19e49e74b5ac60a71ed8bb3757b64128e7629cd27d9ab9b7 |
-| gcc-10.2.0.tar.gz | 033ae71e7956b52e41045bf680ba8ae3c1be699dfb001073ec2665443c6ba2e2 |
-| binutils_2.30.orig.tar.xz | 6e46b8aeae2f727a36f0bd9505e405768a72218f1796f0d09757d45209871ae6 |
-| gmp_6.2.1+dfsg.orig.tar.xz | c6ba08e3f079260ab90ff44ab8801eae134cd62cd78f4aa56317c0e70daa40cb |
-| mpfr4_4.1.0.orig.tar.xz | 0c98a3f1732ff6ca4ea690552079da9c597872d30e96ec28414ee23c95558a7f |
-| mpclib3_1.2.1.orig.tar.gz | 17503d2c395dfcf106b622dc142683c1199431d095367c6aacba6eec30340459 |
 | cJSON-1.7.18 tarball (codeload v1.7.18) | 3aa806844a03442c00769b83e99970be70fbef03735ff898f4811dd03b9f5ee5 |
-| UnixLib 5.0.3.3 `libunixlib.a` | e24f16c3f4612aae3871ceff521ab86b0d3ac4cc689d734e0e4085d02c774adf |
-| UnixLib 5.0.3.3 `unixlib-riscos.diff` | 8c70bb8c20a9e8ace0534f043b486f8ceb32857a35df71c7e3d34f043db95701 |
-| UnixLib 5.0.3.3 `PThreadTicker-0.03.zip` | c0014a73b1021cf2e57ac1cf0b66c8d0ec75fa23e69ee4cca457e10ff7f31939 (the module inside is 5.0.3.2's, `203f7507`) |
+| riscos-crossdev 1.14 toolchain tarball | 4ab92cf36c28c86922dcee718bf0ec1df469a88e7c8c85337d7ac633188260ff |
+| UnixLib 5.0.3.12 `PThreadTicker-0.04.zip` | a753bd9f144067f5ce40c75c8b0103d5156e317131adf147034857633cdb8f26 |
 
 ## Devkits (release assets)
 
@@ -90,10 +68,16 @@ it's the same release. Set `FFDEV` and `MESADEV` to use others. When riscos-ffmp
 riscos-mesa makes a release, GitHub's daily `riscos-deps-update.yml` opens a pull request
 moving `.riscos-deps` and these lines (`ci/riscos-deps-hook.sh`).
 
-- From 0.1.2-test4: riscos-ffmpeg devkit `5.1.10-riscos23` (sha256
+- From 0.1.2-test5: riscos-ffmpeg devkit `5.1.10-riscos24` (sha256
+  `0b368c247f9b724cc17bd4af04190f892ea740100f21f282d0464d9f6828bfa4`; Reel 0.1.31's
+  reelcore; GitHub's daily update moved it in) and riscos-mesa devkit `20.3.5-23` (sha256
+  `fc8e190e4870bedf82c085bca3267f197117c07a4ab2c3f57def8a8404403609`; zlib only).
+  riscos-crossdev 1.14's image carries riscos-mesa 20.3.5-18, so the build downloads 23.
+  Tests use riscos-ffmpeg's sources at `v5.1.10-riscos24` (`REEL_SRC`).
+- 0.1.2-test4: riscos-ffmpeg devkit `5.1.10-riscos23` (sha256
   `1aefaa47169814b6b0301b30111b8f1542265e60feb80d0d23c547b1052dfe0d`; Reel 0.1.29's
   reelcore, ReelHWAccel devkit 0.2.18; adds `reelcore_hw_close_all()`, which Matinee calls on
-  a crash) and riscos-mesa devkit `20.3.5-16` (unchanged). Tests use riscos-ffmpeg's sources
+  a crash) and riscos-mesa devkit `20.3.5-16`, then `20.3.5-17` (zlib only). Tests use riscos-ffmpeg's sources
   at `v5.1.10-riscos23` (`REEL_SRC`).
 - 0.1.2-test1 to test3: riscos-ffmpeg devkit `5.1.10-riscos22` (sha256
   `bc6f16afadced0f1aec7398a8a1792afa3332a4b33e30cd9993b0df25e285c65`; Reel 0.1.28's
