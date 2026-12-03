@@ -6,4 +6,4 @@
 # runs in: GCCSDK GCC 10.2 with riscos-unixlib.
 riscos-crossdev v1.14
 riscos-ffmpeg v5.1.10-riscos24
-riscos-mesa v20.3.5-23
+riscos-mesa v20.3.5-27
