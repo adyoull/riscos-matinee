@@ -16,8 +16,8 @@ ELF2AIF=${ELF2AIF:-elf2aif}
 # ci/riscos-deps-hook.sh moves these lines when a new release comes.
 FFDEV_VER=5.1.10-riscos24
 FFDEV_SHA256=0b368c247f9b724cc17bd4af04190f892ea740100f21f282d0464d9f6828bfa4
-MESADEV_VER=20.3.5-23
-MESADEV_SHA256=fc8e190e4870bedf82c085bca3267f197117c07a4ab2c3f57def8a8404403609
+MESADEV_VER=20.3.5-36
+MESADEV_SHA256=a26b66ed635d4d8156520f3bd9720cfc2e7c6f397880db2d9cab4b20e9427072
 DL=${DL:-$TOP/build/dl}
 # riscos-ffmpeg's devkit: FFmpeg's libraries, Reel's player core (reelcore)
 # and ReelHWAccel's vcdec and hevcdec
